@@ -1,3 +1,4 @@
+
 pipeline {
     agent {
         label 'ubuntu-wsl'
@@ -15,14 +16,19 @@ pipeline {
             }
         }
 
-        stage('Build frontend') {
+        stage('Install Dependencies') {
             steps {
                 sh 'npm ci'
+            }
+        }
+
+        stage('Build Frontend') {
+            steps {
                 sh 'npm run build'
             }
         }
 
-        stage('Deploy frontend to Vercel') {
+        stage('Deploy to Vercel') {
             steps {
                 withCredentials([
                     string(credentialsId: 'vercel-token', variable: 'VERCEL_TOKEN'),
@@ -31,9 +37,21 @@ pipeline {
                 ]) {
                     sh '''
                         set +x
-                        npx --yes vercel@latest pull --yes --environment=production
-                        npx --yes vercel@latest build --prod
-                        npx --yes vercel@latest deploy --prebuilt --prod --yes
+
+                        npx --yes vercel@latest pull \
+                            --yes \
+                            --environment=production \
+                            --token="$VERCEL_TOKEN"
+
+                        npx --yes vercel@latest build \
+                            --prod \
+                            --token="$VERCEL_TOKEN"
+
+                        npx --yes vercel@latest deploy \
+                            --prebuilt \
+                            --prod \
+                            --yes \
+                            --token="$VERCEL_TOKEN"
                     '''
                 }
             }
