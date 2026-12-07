@@ -1,13 +1,64 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Sun, LogOut, User, LayoutDashboard, Menu, X } from "lucide-react";
 import logo from "../assets/logo.jpeg";
+import { apiUrl } from "../config/api";
 
 const Navbar = () => {
   const { isAuthenticated, logout, user } = useAuth();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [backendStatus, setBackendStatus] = useState("checking");
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const checkBackend = async () => {
+      try {
+        const response = await fetch(apiUrl("/api/health"));
+        if (!response.ok) {
+          throw new Error(`Health check failed with status ${response.status}`);
+        }
+
+        const health = await response.json();
+        if (isMounted) {
+          setBackendStatus(health.status === "UP" ? "online" : "offline");
+        }
+      } catch {
+        if (isMounted) {
+          setBackendStatus("offline");
+        }
+      }
+    };
+
+    checkBackend();
+    const intervalId = window.setInterval(checkBackend, 60000);
+
+    return () => {
+      isMounted = false;
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
+  const backendStatusStyles = {
+    checking: {
+      indicator: "bg-gray-400",
+      label: "Checking API",
+      container: "border-gray-200 text-gray-600",
+    },
+    online: {
+      indicator: "bg-emerald-500",
+      label: "API online",
+      container: "border-emerald-200 text-emerald-700",
+    },
+    offline: {
+      indicator: "bg-red-500",
+      label: "API offline",
+      container: "border-red-200 text-red-700",
+    },
+  };
+  const statusStyle = backendStatusStyles[backendStatus];
 
   const handleLogout = () => {
     logout();
@@ -38,6 +89,15 @@ const Navbar = () => {
                 <p className="text-xs text-gray-500 -mt-1">Powering Tomorrow</p>
               </div>
             </Link>
+
+            <div
+              className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${statusStyle.container}`}
+              role="status"
+              aria-live="polite"
+            >
+              <span className={`h-2 w-2 rounded-full ${statusStyle.indicator}`} />
+              <span>{statusStyle.label}</span>
+            </div>
 
             {isAuthenticated ? (
               <div className="hidden lg:flex items-center gap-6">
